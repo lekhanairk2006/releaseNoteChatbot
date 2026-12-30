@@ -31,7 +31,7 @@ def generate_answer(question: str, chunks: List[dict]) -> str:
     prompt = build_prompt(question, chunks)
 
     response = client.chat.completions.create(
-        model="openai/gpt-oss-120b",
+        model="openai/gpt-oss-20b",
         messages=[{"role": "user", "content": prompt}],
         max_tokens=1024
     )

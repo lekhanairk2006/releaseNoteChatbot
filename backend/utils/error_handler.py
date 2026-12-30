@@ -5,16 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 def check_groq_running() -> bool:
-    try:
-        client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-        client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{"role": "user", "content": "hi"}],
-            max_tokens=5
-        )
-        return True
-    except Exception:
-        return False
+    return bool(os.getenv("GROQ_API_KEY"))
 
 def safe_generate(generate_func, *args, **kwargs) -> str:
     try:

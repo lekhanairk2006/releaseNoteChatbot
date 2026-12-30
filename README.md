@@ -181,3 +181,11 @@ The agent shows which tool it used and its reasoning for every response.
 
 - Add user authentication
 - Add conversation history
+
+## Version history
+
+* **`v1.0.0`** — Original `releaseNoteChatbot` (pre-evals baseline)
+* **`v1.1.0`** — Replaced missing `curl` healthcheck with Python `urllib`, updated deprecated model to `openai/gpt-oss-120b`, removed extra `"hi"` LLM call inside `check_groq_running()`
+* **`v1.2.0`** — Added 42-prompt golden dataset, `run_eval.py`, `grade_deepeval.py`, and eval docs
+* **`v1.3.0`** — Added `120b` vs. `20b` raw & DeepEval-scored results and `EVAL_CASE_STUDY.md` (`HOLD` memo)
+* **`v1.4.0`** — Added GitHub Actions CI/CD eval gate (`.github/workflows/ai-evals.yml`)
