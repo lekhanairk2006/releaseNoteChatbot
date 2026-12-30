@@ -1,0 +1,66 @@
+ROAMLY APP RELEASE NOTES - v3.2.0
+Smart Trip Itinerary Builder (AI-Assisted Trip Planning)
+Roamly Product Team | November 4, 2026
+
+Availability: General Availability - iOS, Android, and Web
+Tier: Free (up to 2 trips/month) & Roamly Plus (unlimited)
+Audience: Travelers, Travel-Agency Partners, Mobile & Integration Developers
+
+TRAVELER PROBLEM & BUSINESS NEED
+Travelers planning multi-day trips spend 4-6 hours bouncing between maps, review sites, restaurant hours, and transit schedules - and still end up with unrealistic routes, double-booked time slots, or stops that are closed on the day they visit.
+
+Version 3.2.0 launches Smart Trip Itinerary Builder to General Availability so travelers can turn a short trip preference prompt into a realistic, editable day-by-day plan in seconds, without manually cross-checking logistics across five separate apps.
+
+WHAT'S NEW IN v3.2.0
+
+1. One-Prompt Day-by-Day Itinerary Generator
+- Travelers enter a destination, trip length (1 to 10 days), daily pace, and preferences (family-friendly, vegetarian dining, step-free access, budget cap).
+- Generates a structured day-by-day schedule grouped by neighborhood to minimize back-and-forth transit, with three pace presets: Relaxed (2-3 stops/day, longer meal breaks), Balanced (4-5 stops/day, default), and Packed (6-7 stops/day, early starts).
+
+2. Verified Venue Hours & Inline Source Tags
+- Every suggested museum, restaurant, park, or activity pulls directly from Roamly's verified venue catalog and displays its opening hours, estimated visit duration, and neighborhood.
+- Each item carries an inline source tag (e.g., [Venue-Cat-v4]) so travelers can tap straight to the venue listing, photos, and booking link.
+
+3. Safe Fallback When Information Is Missing or Out of Scope
+- If a venue's hours, seasonal closure status, or ticket availability haven't been refreshed in the last 12 hours, Roamly flags it instead of guessing: "Hours could not be verified for this date - confirm directly with the venue before visiting."
+- Requests outside trip planning - including medical/travel-insurance advice, live visa-approval guarantees, or exact real-time airfare quotes - are declined with a neutral redirect message.
+
+4. Accessibility, Dietary & Budget Constraints
+- Travelers can set hard filters (e.g., wheelchair-accessible, nut-free, under $150/day excluding hotel) directly in the prompt or via toggles.
+- Activities and restaurants that violate a selected hard filter are excluded from the generated itinerary.
+
+5. Trip-Edit Lock & Admin Controls (Partner Accounts)
+- Generated plans are always saved as Draft Itineraries so travelers can drag, swap, or remove stops before sharing or exporting to Google Maps or Apple Calendar.
+- Travel-agency partner admins can toggle AI itinerary generation off per workspace under Workspace Settings -> Planning Tools -> Smart Builder.
+
+FUNCTIONAL & NON-FUNCTIONAL REQUIREMENTS DELIVERED
+- Trip Length: 1 to 10 days per generated itinerary.
+- Response Time: Target <= 4 seconds for 95% of itinerary requests under normal load.
+- Catalog Grounding: All venue names, addresses, hours, and price tiers must come from verified catalog records.
+- Data Freshness: Venue hours and closure flags must be verified within the last 12 hours (otherwise flagged).
+- Constraint Adherence: Hard filters (budget cap, dietary, step-free access) must be respected strictly.
+- User Control: Output is always an editable draft; Roamly never auto-books tickets or tables.
+- Export Formats: Shareable link, printable PDF, and .ics calendar export.
+- Language Support: English (en-US) only in v3.2.0.
+
+BREAKING CHANGES & DEPRECATIONS (PARTNER API)
+- Endpoint Deprecation (Effective Dec 15, 2026): POST /v1/plan_trip is deprecated and replaced by POST /v2/itineraries. Migrate partner apps to /v2/itineraries.
+- Default Daily Stop Cap (Effective Nov 4, 2026): Default max_stops_per_day lowered from 8 to 5 (Balanced pace). Pass max_stops_per_day explicitly for Packed trips.
+- Response Schema Update (Effective Nov 4, 2026): JSON field schedule renamed to itinerary_days[] with new source_ref. Update downstream JSON parsers on /v2/.
+
+KNOWN LIMITATIONS & OUT OF SCOPE (v3.2.0)
+- No live booking or ticket checkout: Roamly suggests venues and links out, but does not purchase flights, hotels, or attraction tickets.
+- No offline map bundles: Downloading generated itineraries for offline navigation is planned for a future release.
+- 10-day limit: Requests longer than 10 days must be split into separate trips.
+- No automatic weather re-routing: Rainy-day swaps are manual only in v3.2.0.
+- English only: Multi-language itinerary generation is not supported yet.
+
+PREVIOUS RELEASE - v3.1.0 (September 8, 2026)
+- Open Beta: Available only to opted-in Roamly Plus subscribers (web only; no mobile app support).
+- Basic Planner: Suggested attractions without neighborhood clustering, verified-hour freshness warnings, or hard dietary/accessibility toggles.
+- Resolved Beta Issues (Fixed in v3.2.0): Eliminated frequent suggestions of restaurants closed on Mondays or local holidays, capped unrealistic 8+ stop schedules with cross-town transit gaps, and fixed inconsistent handling of free-text budget hints.
+
+SUPPORT & FEEDBACK
+- Traveler Feedback: Tap the thumbs-down icon on any suggested stop to report an issue (Closed Venue, Wrong Neighborhood, Violated Filter, or Unrealistic Timing).
+- Partner API Migration (/v1 -> /v2): Reach out via the Roamly Developer Portal.
+- Urgent Issues: Open a Priority 1 ticket in the partner dashboard referencing the Itinerary ID.
