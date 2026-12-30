@@ -11,7 +11,7 @@ on:
       variant_file:
         description: "Results CSV to grade"
         required: true
-        default: "evals/results_20b.csv"
+        default: "evals/smoke_20b.csv"
       judge_model:
         description: "Groq judge model ID"
         required: true
@@ -41,7 +41,7 @@ jobs:
       - name: Run DeepEval grading & release gate
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          VARIANT_FILE: ${{ github.event.inputs.variant_file || 'evals/results_20b.csv' }}
+          VARIANT_FILE: ${{ github.event.inputs.variant_file || 'evals/smoke_20b.csv' }}
           JUDGE_MODEL: ${{ github.event.inputs.judge_model || 'qwen/qwen3.8-27b' }}
           THRESHOLD: ${{ github.event.inputs.threshold || '0.7' }}
         run: |
