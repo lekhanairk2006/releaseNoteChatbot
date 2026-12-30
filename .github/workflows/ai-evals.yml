@@ -1,0 +1,61 @@
+name: AI Evals Gate (DeepEval)
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "evals/**"
+      - ".github/workflows/ai-evals.yml"
+  workflow_dispatch:
+    inputs:
+      variant_file:
+        description: "Results CSV to grade"
+        required: true
+        default: "evals/results_20b.csv"
+      judge_model:
+        description: "Groq judge model ID"
+        required: true
+        default: "qwen/qwen3.8-27b"
+      threshold:
+        description: "Pass score threshold (0.0 - 1.0)"
+        required: true
+        default: "0.7"
+
+jobs:
+  run-deepeval-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install DeepEval dependencies
+        run: pip install --upgrade pip && pip install deepeval groq python-dotenv
+
+      - name: Run DeepEval grading & release gate
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          VARIANT_FILE: ${{ github.event.inputs.variant_file || 'evals/results_20b.csv' }}
+          JUDGE_MODEL: ${{ github.event.inputs.judge_model || 'qwen/qwen3.8-27b' }}
+          THRESHOLD: ${{ github.event.inputs.threshold || '0.7' }}
+        run: |
+          python3 evals/grade_deepeval.py \
+            --input "$VARIANT_FILE" \
+            --output "evals/ci_scored_report.csv" \
+            --judge-model "$JUDGE_MODEL" \
+            --threshold "$THRESHOLD" \
+            --gate-fail
+
+      - name: Upload scored report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepeval-scored-report
+          path: evals/ci_scored_report.csv
+          retention-days: 30
