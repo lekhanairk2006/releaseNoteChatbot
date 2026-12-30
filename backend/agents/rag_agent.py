@@ -33,7 +33,7 @@ Paris is the capital of France."""
 def decide_and_answer(question: str, chunks: List[dict]) -> dict:
     # Step 1 — Ask agent to decide which tool to use
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-120b",
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": f"Question: {question}"}
@@ -59,7 +59,7 @@ def decide_and_answer(question: str, chunks: List[dict]) -> dict:
             context += f"\n--- Chunk {i + 1} ---\n{chunk['text']}\n"
 
         answer_response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[
                 {"role": "user", "content": f"""Answer this question using 
 only the context below. If the answer is not in the context say 
@@ -83,7 +83,7 @@ Answer:"""}
 
     else:
         direct_response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[
                 {"role": "user", "content": f"Answer this question clearly in 2-3 sentences: {question}"}
             ],

@@ -9,7 +9,7 @@ enterprise documents and ask natural language questions about them.
 
 Upload any PDF, TXT, CSV, or Excel file and ask questions in plain English.
 The app finds the most relevant parts of your document and generates
-accurate, grounded answers using Groq's Llama 3.3 70B model.
+accurate, grounded answers using Groq's `openai/gpt-oss-120b` model.
 
 ---
 
@@ -27,7 +27,7 @@ accurate, grounded answers using Groq's Llama 3.3 70B model.
                 ↓
            ChromaDB (local vector database)
                 ↓
-           Groq API (llama-3.3-70b-versatile)
+            Groq API (openai/gpt-oss-120b)
 
 ---
 
@@ -39,7 +39,7 @@ accurate, grounded answers using Groq's Llama 3.3 70B model.
 | Backend | FastAPI | API server |
 | Embeddings | sentence-transformers | Free local embeddings |
 | Vector DB | ChromaDB | Semantic search |
-| LLM | Groq (Llama 3.3 70B) | Answer generation |
+| LLM | Groq (`openai/gpt-oss-120b`) | Answer generation |
 | Deployment | Docker + Docker Compose | Containerized deployment |
 
 ---
@@ -88,6 +88,10 @@ Edit `.env` and add your Groq API key:
     GROQ_API_KEY=your_groq_key_here
     APP_NAME=ReleaseNote Chatbot
     DEBUG=True
+
+### Prerequisites
+- **Docker Desktop** installed and **running** (on macOS/Windows, open Docker Desktop and wait until it says *Engine running* before running compose commands).
+- A valid **Groq API key** saved in a local `.env` file as `GROQ_API_KEY=your_key_here`.
 
 **3. Start the app**
 
