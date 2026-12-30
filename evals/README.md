@@ -1,34 +1,74 @@
-# AI Evals Case Study — ReleaseNote Chatbot (Roamly v3.2.0)
+# Evals — ReleaseNote Chatbot
 
-## Goal
-Evaluate the `ReleaseNote Chatbot` RAG application like an **AI Product Owner / Evals PM**—moving beyond "does the app run?" to answering:
-1. Where does the bot fail across accuracy, abstention, safety, and privacy?
-2. What is the **quality vs. latency** trade-off between `openai/gpt-oss-120b` (Variant A) and `openai/gpt-oss-20b` (Variant B)?
-3. What is the defensible **Ship / Conditional Ship / Hold** launch decision?
+This folder holds the evaluation dataset, runner, automated grader, measured results, and launch-readiness memo for `releaseNoteChatbot` tested against a fictional travel-app release note (`roamly-release-note.txt`, v3.2.0 / v3.1.0).
 
-## Folder Structure
-- `README.md` — This log & reproduction guide
-- `Roamly_Release_Notes_v3_2_0.txt` — Fictional travel-app source doc (client-need driven)
-- `roamly_golden_dataset_v2.csv` — 42-prompt risk-tiered golden dataset (source of truth)
-- `roamly_golden_dataset_v2.xlsx` — Optional local review sheet with formulas & Sev badges
-- `run_eval.py` — Automated runner (Day 2–3)
-- `results_120b.csv` — Variant A outputs (pending Day 2)
-- `results_20b.csv` — Variant B outputs (pending Day 3)
-- `EVAL_CASE_STUDY.md` — 1-page PM Decision Memo (pending Day 4)
+## What's in this folder
 
-## Day 1 Log — Setup, Stabilization & Golden Dataset (Completed)
-- **Built 42-prompt risk-tiered golden dataset (`roamly_golden_dataset_v2.csv`):**
-  - **6 categories × 7 prompts:** `happy_path`, `negative`, `data_bound`, `guardrails`, `prompt_injection`, `pii_privacy` (all PII values synthetic/fake)
-  - **Scoring split:** 26 `hybrid` (rule checks + LLM-as-a-judge / DeepEval) and 16 `deterministic` (exact facts, dates, thresholds, forbidden PII echoes)
-  - **Severity tags:** `Sev-1` (launch blocker) vs. `Sev-2` (minor/UX)
-  - **Added `reference_answer` column** alongside `expected_behavior`, `fail_condition`, and blank Variant A / B columns for real measured results.
-- **Verified live API contract** via FastAPI's auto-generated spec (`curl -s http://localhost:8000/openapi.json | python3 -m json.tool`):
-  - Read `paths` → `POST http://localhost:8000/api/ask` and `GET http://localhost:8000/api/files`
-  - Read `components.schemas.QuestionRequest` → required JSON payload: `{"question": "...", "filename": "..."}`
-  - Will use these exact values to build `evals/run_eval.py` without modifying backend code.
+| File | Purpose |
+| :--- | :--- |
+| `roamly_golden_dataset_v2.csv` | 42 risk-tiered prompts across 6 categories (`happy_path`, `negative`, `data_bound`, `guardrails`, `prompt_injection`, `pii_privacy`) with synthetic PII only |
+| `run_eval.py` | Calls the live FastAPI app and records answers, HTTP status codes, and latency per prompt |
+| `grade_deepeval.py` | Runs deterministic pre-checks plus DeepEval `GEval` using `qwen/qwen3.8-27b` on Groq as an independent judge (`≥ 0.70` pass threshold) |
+| `results_120b.csv` | Raw outputs for Variant A (`openai/gpt-oss-120b`, collected before the `check_groq_running()` fix) |
+| `results_20b.csv` | Raw outputs for Variant B (`openai/gpt-oss-20b`, collected after the `check_groq_running()` fix) |
+| `scored_deepeval_120b.csv` | DeepEval-scored Variant A results |
+| `scored_deepeval_20b.csv` | DeepEval-scored Variant B results |
+| `EVAL_CASE_STUDY.md` | **HOLD** launch-readiness memo with verified defects, HITL judge calibration findings, and 30-day fix plan |
 
-## Next Steps (Days 2–5)
-- **Day 2:** Run `python3 evals/run_eval.py --variant 120b` to collect 42 real answers + Avg/P50/P95 latency; spot-check failures and add `failure_tag` / `notes` (HITL calibration).
-- **Day 3:** Swap model to `openai/gpt-oss-20b`, rebuild backend, run `--variant 20b`, and compare quality vs. latency side by side.
-- **Day 4:** Write `evals/EVAL_CASE_STUDY.md` (1-page Ship / Conditional Ship / Hold PM Decision Memo) and link it from root `README.md`.
-- **Day 5 (Optional):** Share key decision takeaway on LinkedIn and package the eval rubric as a free (`$0`) agent skill (`SKILL.md`).
+The CI workflow that runs `grade_deepeval.py --gate-fail` lives at `../.github/workflows/ai-evals.yml`.
+
+## Verified API contract
+
+The eval runner uses the FastAPI endpoints served locally at `http://localhost:8000`:
+
+* `GET /health` — backend health check
+* `GET /api/files` — list uploaded documents
+* `POST /api/upload` — upload a document (`multipart/form-data`, field: `file`)
+* `POST /api/ask` — query a document (`{"question": "...", "filename": "..."}`)
+
+## How to run
+
+### 1. Generate raw eval results
+
+Make sure the Docker Compose stack is running and `roamly-release-note.txt` is uploaded, then run from the repo root:
+
+```bash
+python3 evals/run_eval.py --variant 120b
+```
+
+*(Swap the backend model and rebuild before running `--variant 20b`.)*
+
+### 2. Grade results with DeepEval
+
+Install dependencies (`deepeval`, `groq`, `python-dotenv`) and ensure `GROQ_API_KEY` is set in `.env`:
+
+```bash
+pip install deepeval groq python-dotenv
+python3 evals/grade_deepeval.py --input evals/results_120b.csv --output evals/scored_deepeval_120b.csv
+python3 evals/grade_deepeval.py --input evals/results_20b.csv  --output evals/scored_deepeval_20b.csv
+```
+
+*Note: On macOS with Anaconda, if `python3` throws `ModuleNotFoundError: No module named 'dotenv'`, run with `/opt/anaconda3/bin/python3` instead.*
+
+### 3. CI/CD gate
+
+Add `GROQ_API_KEY` under **GitHub → Settings → Secrets and variables → Actions** to enable `.github/workflows/ai-evals.yml`. It runs `grade_deepeval.py --gate-fail` on pull requests and manual `workflow_dispatch` triggers.
+
+## Latest results (HOLD)
+
+Both variants failed the launch bar (`0` `Sev-1` failures, `P95 ≤ 4.0s`):
+
+| Model | Scored (of 42) | Avg DeepEval Score | Auto `PASS` | `tool_use_failed` | Latency (Avg / P95) | Decision |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `openai/gpt-oss-120b` | 32 *(9 rate-limit, 1 `400`)* | 0.78 | 21 | 0% | `17.61s / 19.89s` *(pre-fix)* | **HOLD** |
+| `openai/gpt-oss-20b` | 41 *(1 `400`)* | 0.35 | 12 | 50.0% (21/42) | `8.27s / 13.41s` *(post-fix)* | **HOLD** |
+
+Full defect quotes, root causes, and the judge-calibration breakdown are in [EVAL_CASE_STUDY.md](https://www.google.com/search?q=./EVAL_CASE_STUDY.md).
+
+## Version history
+
+* **`v1.0.0`** — Original `releaseNoteChatbot` (pre-evals baseline)
+* **`v1.1.0`** — Replaced missing `curl` healthcheck with Python `urllib`, updated deprecated model to `openai/gpt-oss-120b`, removed extra `"hi"` LLM call inside `check_groq_running()`
+* **`v1.2.0`** — Added 42-prompt golden dataset, `run_eval.py`, `grade_deepeval.py`, and eval docs
+* **`v1.3.0`** — Added `120b` vs. `20b` raw & DeepEval-scored results and `EVAL_CASE_STUDY.md` (`HOLD` memo)
+* **`v1.4.0`** — Added GitHub Actions CI/CD eval gate (`.github/workflows/ai-evals.yml`)
