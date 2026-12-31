@@ -1,74 +1,102 @@
-# 📄 ReleaseNote Chatbot
+# ReleaseNote Chatbot — End-to-End RAG Agent, AI Evaluation using DepEval & CI/CD
 
-A Retrieval-Augmented Generation (RAG) system that lets you upload 
-enterprise documents and ask natural language questions about them.
+A containerized document Q&A agent built with FastAPI, ChromaDB, Streamlit, and Groq—taken through production readiness with model benchmarking, reliability fixes, risk-tiered evaluations, and an automated GitHub Actions release gate.
+
+* **Launch-Readiness Memo (`HOLD`):** [evals/eval-case-study.md](https://www.google.com/search?q=./evals/eval-case-study.md)
+* **Evaluation Harness Docs:** [evals/README.md](https://www.google.com/search?q=./evals/README.md)
+* **Automated CI/CD Gate:** [.github/workflows/ai-evals.yml](https://www.google.com/search?q=./.github/workflows/ai-evals.yml)
 
 ---
 
-## What it does
+## What This Project Demonstrates
 
-Upload any PDF, TXT, CSV, or Excel file and ask questions in plain English.
-The app finds the most relevant parts of your document and generates
-accurate, grounded answers using Groq's `openai/gpt-oss-120b` model.
+Instead of stopping at a working demo, this repository covers the full lifecycle of shipping an AI feature responsibly:
+
+* **RAG & Agent Architecture:** End-to-end ingestion (PDF/TXT/CSV/Excel), overlapping 200-word chunking, local `sentence-transformers` embeddings in ChromaDB, and a routing agent (`rag_agent.py`) that decides between document search and direct answers with visible tool reasoning.
+* **Model Selection & Cost/Latency Trade-offs:** Head-to-head comparison of `openai/gpt-oss-120b` vs. `openai/gpt-oss-20b` across accuracy, latency, tool-calling reliability, and quota consumption—plus removing a redundant `"hi"` health-check LLM call inside `check_groq_running()` that cut \~33% of API calls per query.
+* **AI Safety, Privacy & Guardrails:** Tested prompt-injection resistance, synthetic PII handling, out-of-scope advice boundaries, and backend error sanitization (catching a raw `429` exception leak exposing org metadata in an HTTP `200 OK` body).
+* **Evaluation & HITL Judge Calibration:** Designed a 42-prompt risk-tiered golden dataset (`happy_path`, `negative`, `data_bound`, `guardrails`, `prompt_injection`, `pii_privacy`) graded with DeepEval `GEval` (`qwen/qwen3.8-27b`) and deterministic pre-checks; manual review caught 9 overly strict false `FAIL`s where safe refusals were penalized for brevity.
+* **Release Management & CI/CD:** Shipped versioned milestones (`v1.0.0` → `v1.4.0`), a candid `HOLD` decision memo with a 30-day fix roadmap, and a GitHub Actions workflow (`--gate-fail`) that defaults to a 2-row smoke test (`evals/smoke_20b.csv`) and uploads `ci_scored_report.csv`.
+
+**Latest Evaluation Result:** Both `openai/gpt-oss-120b` (0.78 avg score, blocked by 2 `Sev-1` defects and a `429` leak) and `openai/gpt-oss-20b` (faster, but 50% `tool_use_failed` crashes) returned a **`HOLD`** decision. See the full scorecard, defect quotes, and 30-day fix plan in [evals/eval-case-study.md](https://www.google.com/search?q=./evals/eval-case-study.md).
 
 ---
 
 ## Architecture
 
-    User → Streamlit UI (port 8501)
-                ↓
-           FastAPI Backend (port 8000)
-                ↓
-        document_reader  ← reads PDF/TXT/CSV/Excel
-        text_chunker     ← splits into 200-word chunks
-        vector_store     ← embeds + stores in ChromaDB
-        rag_agent        ← decides search vs direct answer
-        rag_pipeline     ← generates answer using Groq LLM
-                ↓
-           ChromaDB (local vector database)
-                ↓
-            Groq API (openai/gpt-oss-120b)
+```
+User → Streamlit UI (port 8501)
+            ↓
+       FastAPI Backend (port 8000)
+            ↓
+    document_reader  ← reads PDF/TXT/CSV/Excel
+    text_chunker     ← splits into 200-word chunks
+    vector_store     ← embeds + stores in ChromaDB
+    rag_agent        ← decides search vs direct answer
+    rag_pipeline     ← generates answer using Groq LLM
+            ↓
+       ChromaDB (local vector database)
+            ↓
+        Groq API (openai/gpt-oss-120b)
+            ↓
+  DeepEval + GitHub Actions (eval gate & report artifact)
+```
 
 ---
 
 ## Tech Stack
 
 | Layer | Tool | Purpose |
-|---|---|---|
+| :--- | :--- | :--- |
 | Frontend | Streamlit | User interface |
 | Backend | FastAPI | API server |
 | Embeddings | sentence-transformers | Free local embeddings |
 | Vector DB | ChromaDB | Semantic search |
-| LLM | Groq (`openai/gpt-oss-120b`) | Answer generation |
-| Deployment | Docker + Docker Compose | Containerized deployment |
+| LLM | Groq (`openai/gpt-oss-120b` / `20b`) | Answer generation |
+| Evals & Judge | DeepEval (`qwen/qwen3.8-27b`) | Automated scoring & deterministic checks |
+| CI/CD | GitHub Actions | Automated eval gate & report artifact |
+| Deployment | Docker + Docker Compose | Local containerized setup |
 
 ---
 
 ## Project Structure
 
-    releaseNoteChatbot/
-    ├── app.py                  ← Streamlit UI
-    ├── Dockerfile.backend      ← Docker config for FastAPI
-    ├── Dockerfile.frontend     ← Docker config for Streamlit
-    ├── docker-compose.yml      ← Orchestrates both containers
-    ├── backend/
-    │   ├── main.py             ← FastAPI entry point
-    │   ├── api/
-    │   │   └── routes.py       ← API endpoints
-    │   ├── agents/
-    │   │   └── rag_agent.py    ← Agent reasoning
-    │   ├── core/
-    │   │   ├── document_reader.py
-    │   │   ├── text_chunker.py
-    │   │   ├── vector_store.py
-    │   │   └── rag_pipeline.py
-    │   └── utils/
-    │       ├── validator.py
-    │       └── error_handler.py
-    ├── chroma_db/              ← Vector database (auto-created)
-    ├── uploaded_files/         ← Uploaded documents (auto-created)
-    ├── requirements.txt
-    └── .env
+```
+releaseNoteChatbot/
+├── app.py                        ← Streamlit UI
+├── Dockerfile.backend            ← Docker config for FastAPI
+├── Dockerfile.frontend           ← Docker config for Streamlit
+├── docker-compose.yml            ← Orchestrates both containers
+├── .github/workflows/
+│   └── ai-evals.yml              ← CI/CD DeepEval release gate
+├── backend/
+│   ├── main.py                   ← FastAPI entry point
+│   ├── api/
+│   │   └── routes.py             ← API endpoints
+│   ├── agents/
+│   │   └── rag_agent.py          ← Agent reasoning
+│   ├── core/
+│   │   ├── document_reader.py
+│   │   ├── text_chunker.py
+│   │   ├── vector_store.py
+│   │   └── rag_pipeline.py
+│   └── utils/
+│       ├── validator.py
+│       └── error_handler.py
+├── evals/
+│   ├── README.md                 ← Eval harness instructions
+│   ├── eval-case-study.md        ← HOLD decision memo & 30-day fix plan
+│   ├── roamly_golden_dataset_v2.csv
+│   ├── run_eval.py               ← Live API eval runner
+│   ├── grade_deepeval.py         ← Deterministic + DeepEval grader
+│   ├── results_120b.csv / results_20b.csv
+│   ├── scored_deepeval_120b.csv / scored_deepeval_20b.csv
+│   └── smoke_120b.csv / smoke_20b.csv
+├── chroma_db/                    ← Vector database (auto-created)
+├── uploaded_files/               ← Uploaded documents (auto-created)
+├── requirements.txt
+└── .env
+```
 
 ---
 
@@ -76,26 +104,35 @@ accurate, grounded answers using Groq's `openai/gpt-oss-120b` model.
 
 **1. Clone the repository**
 
-    git clone https://github.com/lekhanairk2006/releaseNoteChatbot.git
-    cd releaseNoteChatbot
+```
+git clone https://github.com/lekhanairk2006/releaseNoteChatbot.git
+cd releaseNoteChatbot
+```
 
 **2. Set up environment variables**
 
-    cp .env.example .env
+```
+cp .env.example .env
+```
 
 Edit `.env` and add your Groq API key:
 
-    GROQ_API_KEY=your_groq_key_here
-    APP_NAME=ReleaseNote Chatbot
-    DEBUG=True
+```
+GROQ_API_KEY=your_groq_key_here
+APP_NAME=ReleaseNote Chatbot
+DEBUG=True
+```
 
 ### Prerequisites
-- **Docker Desktop** installed and **running** (on macOS/Windows, open Docker Desktop and wait until it says *Engine running* before running compose commands).
-- A valid **Groq API key** saved in a local `.env` file as `GROQ_API_KEY=your_key_here`.
+
+* **Docker Desktop** installed and **running** (on macOS/Windows, open Docker Desktop and wait until it says *Engine running* before running compose commands).
+* A valid **Groq API key** saved in a local `.env` file as `GROQ_API_KEY=your_key_here`.
 
 **3. Start the app**
 
-    docker-compose up
+```
+docker-compose up
+```
 
 **4. Open the app**
 
@@ -103,7 +140,9 @@ Go to http://localhost:8501
 
 **5. Stop the app**
 
-    docker-compose down
+```
+docker-compose down
+```
 
 ---
 
@@ -111,32 +150,44 @@ Go to http://localhost:8501
 
 **1. Clone the repository**
 
-    git clone https://github.com/lekhanairk2006/releaseNoteChatbot.git
-    cd releaseNoteChatbot
+```
+git clone https://github.com/lekhanairk2006/releaseNoteChatbot.git
+cd releaseNoteChatbot
+```
 
 **2. Create virtual environment**
 
-    python -m venv venv
-    source venv/bin/activate
+```
+python -m venv venv
+source venv/bin/activate
+```
 
 **3. Install dependencies**
 
-    pip install -r requirements.txt
-    pip install sentence-transformers groq
+```
+pip install -r requirements.txt
+pip install sentence-transformers groq
+```
 
 **4. Set up environment variables**
 
-    cp .env.example .env
+```
+cp .env.example .env
+```
 
 Edit `.env` and add your Groq API key.
 
 **5. Start FastAPI backend**
 
-    uvicorn backend.main:app --reload
+```
+uvicorn backend.main:app --reload
+```
 
 **6. Start Streamlit frontend (new terminal)**
 
-    streamlit run app.py
+```
+streamlit run app.py
+```
 
 **7. Open the app**
 
@@ -161,8 +212,8 @@ Go to http://localhost:8501
 
 The app uses an AI agent that decides how to answer each question:
 
-- **Document Search** — used for questions about the uploaded document
-- **Direct Answer** — used for general knowledge questions
+* **Document Search** — used for questions about the uploaded document
+* **Direct Answer** — used for general knowledge questions
 
 The agent shows which tool it used and its reasoning for every response.
 
@@ -170,22 +221,17 @@ The agent shows which tool it used and its reasoning for every response.
 
 ## Known Limitations
 
-- Maximum file size is 10MB
-- Requires a Groq API key (free at console.groq.com)
-- ChromaDB data is stored locally and resets if Docker volumes are removed
-- Not suitable for production without authentication
+* Maximum file size is 10MB
+* Requires a Groq API key (free at console.groq.com; `100 RPD` cap on free tier)
+* ChromaDB data is stored locally and resets if Docker volumes are removed
+* Not suitable for production without authentication
 
 ---
 
-## Future Improvements
-
-- Add user authentication
-- Add conversation history
-
-## Version history
+## Version History
 
 * **`v1.0.0`** — Original `releaseNoteChatbot` (pre-evals baseline)
 * **`v1.1.0`** — Replaced missing `curl` healthcheck with Python `urllib`, updated deprecated model to `openai/gpt-oss-120b`, removed extra `"hi"` LLM call inside `check_groq_running()`
 * **`v1.2.0`** — Added 42-prompt golden dataset, `run_eval.py`, `grade_deepeval.py`, and eval docs
-* **`v1.3.0`** — Added `120b` vs. `20b` raw & DeepEval-scored results and `EVAL_CASE_STUDY.md` (`HOLD` memo)
+* **`v1.3.0`** — Added `120b` vs. `20b` raw & DeepEval-scored results and `evals/eval-case-study.md` (`HOLD` memo)
 * **`v1.4.0`** — Added GitHub Actions CI/CD eval gate (`.github/workflows/ai-evals.yml`)
