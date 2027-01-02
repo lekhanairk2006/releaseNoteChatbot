@@ -63,7 +63,7 @@ User → Streamlit UI (port 8501)
 
 ```
 releaseNoteChatbot/
-├── app.py                        ← Streamlit UI
+├── app.py                        ← Streamlit UI (upload docs, type questions, display answers)
 ├── Dockerfile.backend            ← Docker config for FastAPI
 ├── Dockerfile.frontend           ← Docker config for Streamlit
 ├── docker-compose.yml            ← Orchestrates both containers
@@ -72,28 +72,29 @@ releaseNoteChatbot/
 ├── backend/
 │   ├── main.py                   ← FastAPI entry point
 │   ├── api/
-│   │   └── routes.py             ← API endpoints
+│   │   └── routes.py             ← API endpoint (/api/upload, /api/ask, /api/files); calls check_groq_running() and passes questions to the agent
 │   ├── agents/
-│   │   └── rag_agent.py          ← Agent reasoning
+│   │   └── rag_agent.py          ← Agent routing logic — asks Groq whether to call search_document or answer directly
 │   ├── core/
-│   │   ├── document_reader.py
-│   │   ├── text_chunker.py
-│   │   ├── vector_store.py
-│   │   └── rag_pipeline.py
+│   │   ├── document_reader.py    Reads text from PDF, TXT, CSV, and Excel uploads
+│   │   ├── text_chunker.py.      Splits extracted text into 200-word overlapping chunks
+│   │   ├── vector_store.py.      Embeds chunks and stores/searches them in ChromaDB
+│   │   └── rag_pipeline.py.      Combines retrieved chunks + question and calls Groq for the final grounded answer
 │   └── utils/
-│       ├── validator.py
-│       └── error_handler.py
+│       ├── validator.py          Input validation / guardrails (blocks bad prompts with HTTP 400, like PI-03)
+│       └── error_handler.py      check_groq_running() (where the old "hi" LLM call lived before we changed it to return bool(os.getenv("GROQ_API_KEY")))
 ├── evals/
 │   ├── README.md                 ← Eval harness instructions
 │   ├── eval-case-study.md        ← HOLD decision memo & 30-day fix plan
 │   ├── roamly_golden_dataset_v2.csv
-│   ├── run_eval.py               ← Live API eval runner
-│   ├── grade_deepeval.py         ← Deterministic + DeepEval grader
+│   ├── run_eval.py               ← Runs the golden dataset against /api/ask and records answers/latency
+│   ├── grade_deepeval.py         ← Deterministic + DeepEval grader, Grades answers using zero-token Python checks (16 rows) + DeepEval GEval (qwen/qwen3.8-27b, max_tokens=512)
 │   ├── results_120b.csv / results_20b.csv
 │   ├── scored_deepeval_120b.csv / scored_deepeval_20b.csv
 │   └── smoke_120b.csv / smoke_20b.csv
 ├── chroma_db/                    ← Vector database (auto-created)
 ├── uploaded_files/               ← Uploaded documents (auto-created)
+├── .github/workflows/ai-evals.yml GitHub Actions CI/CD gate running grade_deepeval.py --gate-fail
 ├── requirements.txt
 └── .env
 ```
