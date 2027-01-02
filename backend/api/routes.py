@@ -20,6 +20,7 @@ ALLOWED_EXTENSIONS = {".pdf", ".txt", ".csv", ".xlsx"}
 class QuestionRequest(BaseModel):
     question: str
     filename: str
+    doc_type: str | None = None
 
 @router.post("/upload")
 async def upload_document(file: UploadFile = File(...)):
@@ -113,6 +114,7 @@ async def ask_question(request: QuestionRequest):
         "tool_used": result["tool_used"],
         "reasoning": result["reasoning"],
         "filename": request.filename,
+        "doc_type": request.doc_type,
         "relevant_chunks": relevant_chunks
     }
 
